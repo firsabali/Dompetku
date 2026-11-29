@@ -6,24 +6,26 @@ const filterTypeSelect = document.getElementById('filterType');
 const filterMonthSelect = document.getElementById('filterMonth');
 const filterYearSelect = document.getElementById('filterYear');
 
+const expandedTrxIds = new Set();
+
 const CATEGORY_MAP = {
     Pengeluaran: {
-        'Makanan & Minuman': ['Sarapan', 'Makan Siang', 'Makan Malam', 'Jajan / Kopi', 'Bahan Masakan'],
-        'Belanja & Kebutuhan': ['Kebutuhan Harian', 'Pakaian', 'Elektronik', 'Perlengkapan Rumah'],
-        'Transportasi': ['Bensin / BBM', 'Ojek / Taksi Online', 'Parkir & Tol', 'Servis Kendaraan'],
-        'Tagihan & Utilitas': ['Listrik & Air', 'Internet / Paket Data', 'Pulsa', 'Kos / Kontrakan'],
-        'Kesehatan': ['Obat-obatan', 'Periksa Dokter', 'Vitamin'],
-        'Hiburan': ['Nonton / Wisata', 'Langganan Digital', 'Hobi'],
-        'Pendidikan': ['Buku / Alat Tulis', 'Kursus / Pelatihan'],
+        'Makanan & Minuman': ['Sarapan', 'Makan Siang', 'Makan Malam', 'Jajan / Kopi', 'Bahan Masakan', 'Air Minum'],
+        'Belanja & Kebutuhan': ['Kebutuhan Harian', 'Pakaian', 'Elektronik', 'Perlengkapan Rumah', 'Kebersihan & Perawatan'],
+        'Transportasi': ['Bensin / BBM', 'Ojek / Taksi Online', 'Parkir & Tol', 'Servis Kendaraan', 'Transportasi Umum'],
+        'Tagihan & Utilitas': ['Listrik & Air', 'Internet / Paket Data', 'Pulsa', 'Kos / Kontrakan', 'Langganan Digital'],
+        'Kesehatan': ['Obat-obatan', 'Periksa Dokter', 'Vitamin & Suplemen'],
+        'Hiburan': ['Nonton / Wisata', 'Hobi / Game', 'Nongkrong'],
+        'Pendidikan': ['Buku / Alat Tulis', 'Kursus / Pelatihan', 'Keperluan Kampus'],
         'Tabungan & Target': ['Tabungan Wishlist', 'Dana Darurat', 'Investasi'],
-        'Lainnya': ['Keperluan Tak Terduga', 'Sedekah / Donasi']
+        'Lainnya': ['Keperluan Tak Terduga', 'Sedekah / Donasi', 'Administrasi']
     },
     Pemasukan: {
-        'Gaji': ['Gaji Bulanan', 'Gaji Mingguan'],
+        'Gaji': ['Gaji Bulanan', 'Gaji Mingguan', 'Uang Lembur'],
         'Freelance / Proyek': ['Proyek Web', 'Jasa IT', 'Kerja Lepas'],
         'Bonus / THR': ['Bonus Kinerja', 'THR', 'Insentif'],
         'Hadiah': ['Pemberian Keluarga', 'Hadiah'],
-        'Lainnya': ['Penjualan Barang', 'Pemasukan Lain']
+        'Lainnya': ['Penjualan Barang', 'Cashback / Refund', 'Pemasukan Lain']
     }
 };
 
@@ -48,7 +50,7 @@ function getCurrentTimeStr() {
     return `${hh}:${mm}`;
 }
 
-window.updateCategoryOptions = function (selectedCat = null) {
+window.updateCategoryOptions = function (selectedCat = null, selectedSubCat = null) {
     const type = document.getElementById('trxType').value;
     const catSelect = document.getElementById('trxCategory');
     const categories = Object.keys(CATEGORY_MAP[type] || {});
@@ -64,16 +66,49 @@ window.updateCategoryOptions = function (selectedCat = null) {
         catSelect.value = selectedCat;
     }
 
-    updateSubCategorySuggestions();
+    updateSubCategoryOptions(selectedSubCat);
 };
 
-window.updateSubCategorySuggestions = function () {
+window.updateSubCategoryOptions = function (selectedSubCat = null) {
     const type = document.getElementById('trxType').value;
     const cat = document.getElementById('trxCategory').value;
-    const dataList = document.getElementById('subCategoryList');
-    const suggestions = (CATEGORY_MAP[type] && CATEGORY_MAP[type][cat]) ? CATEGORY_MAP[type][cat] : [];
+    const subSelect = document.getElementById('trxCategoryDetail');
+    const subOptions = (CATEGORY_MAP[type] && CATEGORY_MAP[type][cat]) ? [...CATEGORY_MAP[type][cat]] : [];
 
-    dataList.innerHTML = suggestions.map(item => `<option value="${escapeHtml(item)}">`).join('');
+    if (subOptions.length === 0 && cat) {
+        subOptions.push(cat);
+    }
+
+    if (selectedSubCat && !subOptions.includes(selectedSubCat)) {
+        subOptions.unshift(selectedSubCat);
+    }
+
+    subSelect.innerHTML = subOptions.map(item =>
+        `<option value="${escapeHtml(item)}">${escapeHtml(item)}</option>`
+    ).join('');
+
+    if (selectedSubCat) {
+        subSelect.value = selectedSubCat;
+    }
+};
+
+window.toggleTrxDetail = function (id) {
+    const strId = String(id);
+    const detailEl = document.getElementById(`trx-detail-${strId}`);
+    const chevronEl = document.getElementById(`trx-chevron-${strId}`);
+    if (!detailEl) return;
+
+    const willOpen = !detailEl.classList.contains('open');
+    detailEl.classList.toggle('open', willOpen);
+    if (chevronEl) {
+        chevronEl.classList.toggle('rotated', willOpen);
+    }
+
+    if (willOpen) {
+        expandedTrxIds.add(strId);
+    } else {
+        expandedTrxIds.delete(strId);
+    }
 };
 
 window.recalculateTrxTotal = function () {
@@ -226,7 +261,7 @@ trxForm.addEventListener('submit', function (e) {
     const type = document.getElementById('trxType').value;
     const date = document.getElementById('trxDate').value;
     const category = document.getElementById('trxCategory').value;
-    const categoryDetail = document.getElementById('trxCategoryDetail').value.trim() || category;
+    const categoryDetail = document.getElementById('trxCategoryDetail').value || category;
     const description = buildDescriptionFromItems(items);
 
     const data = Storage.getUserData();
@@ -284,14 +319,13 @@ window.editTransaction = function (id, appendNewItem = false) {
     if (!trx) return;
 
     switchTabTrx('catat');
-    document.getElementById('formTitleTrx').innerText = 'Edit & Tambah Rincian Belanja';
+    document.getElementById('formTitleTrx').innerText = appendNewItem ? 'Tambah Belanja Lagi' : 'Edit Transaksi';
     document.getElementById('btnSubmitTrx').innerText = 'Simpan Perubahan';
     document.getElementById('btnCancelEditTrx').style.display = 'inline-flex';
 
     document.getElementById('trxId').value = trx.id;
     document.getElementById('trxType').value = trx.type || 'Pengeluaran';
-    updateCategoryOptions(trx.category);
-    document.getElementById('trxCategoryDetail').value = trx.categoryDetail || trx.category || '';
+    updateCategoryOptions(trx.category, trx.categoryDetail || trx.category);
     document.getElementById('trxDate').value = trx.date || getLocalTodayStr();
 
     trxItemsContainer.innerHTML = '';
@@ -316,6 +350,7 @@ window.deleteTransaction = function (id) {
         onConfirm: () => {
             const data = Storage.getUserData();
             data.transactions = (data.transactions || []).filter(t => String(t.id) !== String(id));
+            expandedTrxIds.delete(String(id));
             Storage.saveUserData(data);
             populateYearFilter();
             renderTransactions();
@@ -406,9 +441,7 @@ function renderTransactions() {
     trxListContainer.innerHTML = list.map(trx => {
         const isIncome = trx.type === 'Pemasukan';
         const items = normalizeTransactionItems(trx);
-        const countBadge = items.length > 1
-            ? `<span class="trx-count-pill">${items.length} item</span>`
-            : '';
+        const isOpen = expandedTrxIds.has(String(trx.id));
 
         const detailRowsHtml = items.map(item => `
             <div class="trx-detail-line">
@@ -422,28 +455,36 @@ function renderTransactions() {
 
         return `
             <div class="list-item" style="flex-direction: column; align-items: stretch;">
-                <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
-                    <div class="item-info">
-                        <h4 style="font-size: 15px; margin-bottom: 3px;">
-                            ${escapeHtml(trx.categoryDetail || trx.category)}
-                            <span style="font-size: 12px; font-weight: 500; color: var(--grey);">(${escapeHtml(trx.category)})</span>
-                            ${countBadge}
-                        </h4>
-                        <p style="font-size: 12px; color: var(--grey); margin: 0;">📅 ${escapeHtml(trx.date)}</p>
+                <div class="trx-summary-header" onclick="toggleTrxDetail('${trx.id}')">
+                    <div class="item-info" style="min-width: 0; flex: 1;">
+                        <div class="trx-title-inline">
+                            <span class="trx-title-text">${escapeHtml(trx.categoryDetail || trx.category)}</span>
+                            <span class="trx-cat-sub">(${escapeHtml(trx.category)})</span>
+                            <span class="trx-count-pill">
+                                ${items.length} item
+                                <span class="trx-chevron ${isOpen ? 'rotated' : ''}" id="trx-chevron-${trx.id}">▾</span>
+                            </span>
+                            <span class="trx-inline-actions" onclick="event.stopPropagation()">
+                                <button type="button" class="trx-mini-icon-btn add" onclick="editTransaction('${trx.id}', true)" title="Tambah Belanja Lagi" aria-label="Tambah Belanja Lagi">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                                </button>
+                                <button type="button" class="trx-mini-icon-btn edit" onclick="editTransaction('${trx.id}', false)" title="Edit Transaksi" aria-label="Edit Transaksi">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
+                                </button>
+                                <button type="button" class="trx-mini-icon-btn del" onclick="deleteTransaction('${trx.id}')" title="Hapus Transaksi" aria-label="Hapus Transaksi">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>
+                                </button>
+                            </span>
+                        </div>
+                        <p style="font-size: 12px; color: var(--grey); margin: 4px 0 0 0;">📅 ${escapeHtml(trx.date)}</p>
                     </div>
                     <div class="item-amount ${isIncome ? 'text-success' : 'text-danger'}" style="font-size: 15px; white-space: nowrap;">
                         ${isIncome ? '+' : '-'}${formatRupiah(trx.amount)}
                     </div>
                 </div>
 
-                <div class="trx-detail-box">
+                <div class="trx-detail-box ${isOpen ? 'open' : ''}" id="trx-detail-${trx.id}">
                     ${detailRowsHtml}
-                </div>
-
-                <div class="action-buttons" style="display: flex; flex-wrap: wrap; gap: 6px;">
-                    <button type="button" class="btn-icon btn-edit" onclick="editTransaction('${trx.id}', false)">Edit</button>
-                    <button type="button" class="btn-icon btn-save-money" onclick="editTransaction('${trx.id}', true)">+ Tambah Lagi</button>
-                    <button type="button" class="btn-icon btn-delete" onclick="deleteTransaction('${trx.id}')">Hapus</button>
                 </div>
             </div>
         `;

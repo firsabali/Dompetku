@@ -1,3 +1,10 @@
+// Konfigurasi EmailJS (isi 3 kode dari dasbor EmailJS Anda agar kode OTP terkirim ke email pendaftar)
+const EMAILJS_CONFIG = {
+    publicKey: 'mUZbKe7BfVOs2UnLR',
+    serviceId: 'service_5cs9ued',
+    templateId: 'template_hc3iyow'
+};
+
 window.togglePassword = function (inputId, btn) {
     const input = document.getElementById(inputId);
     if (!input) return;
@@ -17,6 +24,15 @@ function generateSalt() {
         return Array.from(arr).map(b => b.toString(16).padStart(2, '0')).join('');
     }
     return Math.random().toString(36).substring(2) + Date.now().toString(36);
+}
+
+function generateSecureOtp() {
+    if (window.crypto && window.crypto.getRandomValues) {
+        const arr = new Uint32Array(1);
+        window.crypto.getRandomValues(arr);
+        return String(100000 + (arr[0] % 900000));
+    }
+    return String(Math.floor(100000 + Math.random() * 900000));
 }
 
 function sha256Fallback(str) {
@@ -82,18 +98,153 @@ async function hashPassword(password, salt = '') {
     return sha256Fallback(payload);
 }
 
+function isEmailJsConfigured() {
+    return (
+        EMAILJS_CONFIG.publicKey &&
+        !EMAILJS_CONFIG.publicKey.startsWith('ISI_') &&
+        EMAILJS_CONFIG.serviceId &&
+        !EMAILJS_CONFIG.serviceId.startsWith('ISI_') &&
+        EMAILJS_CONFIG.templateId &&
+        !EMAILJS_CONFIG.templateId.startsWith('ISI_')
+    );
+}
+
+async function sendVerificationOtpEmail(toEmail, toName, otpCode) {
+    if (!window.emailjs) {
+        throw new Error('Layanan pengirim email belum termuat. Periksa koneksi internet Anda.');
+    }
+    if (!isEmailJsConfigured()) {
+        throw new Error('Konfigurasi EmailJS belum diisi pada js/auth.js. Lengkapi publicKey, serviceId, dan templateId terlebih dahulu.');
+    }
+
+    window.emailjs.init({ publicKey: EMAILJS_CONFIG.publicKey });
+    return window.emailjs.send(EMAILJS_CONFIG.serviceId, EMAILJS_CONFIG.templateId, {
+        to_email: toEmail,
+        to_name: toName,
+        otp_code: otpCode,
+        app_name: 'DompetKu'
+    });
+}
+
 document.addEventListener('DOMContentLoaded', () => {
     const loginForm = document.getElementById('loginForm');
     const registerForm = document.getElementById('registerForm');
+    const otpVerifyForm = document.getElementById('otpVerifyForm');
 
-    if (registerForm) {
+    if (registerForm && otpVerifyForm) {
+        const formOpenedAt = Date.now();
+        let pendingReg = null;
+        let expiryInterval = null;
+        let resendInterval = null;
+
+        const step1El = document.getElementById('registerStep1');
+        const step2El = document.getElementById('registerStep2');
+        const btnSendOtp = document.getElementById('btnSendOtp');
+        const btnVerifyOtp = document.getElementById('btnVerifyOtp');
+        const btnResendOtp = document.getElementById('btnResendOtp');
+        const btnBackToForm = document.getElementById('btnBackToForm');
+        const otpInput = document.getElementById('otpInput');
+        const otpExpiryTimer = document.getElementById('otpExpiryTimer');
+
+        function clearTimers() {
+            clearInterval(expiryInterval);
+            clearInterval(resendInterval);
+        }
+
+        function startOtpTimers() {
+            clearTimers();
+
+            // Timer masa berlaku OTP 5 menit
+            expiryInterval = setInterval(() => {
+                if (!pendingReg) return;
+                const remainingMs = pendingReg.expiresAt - Date.now();
+                if (remainingMs <= 0) {
+                    clearInterval(expiryInterval);
+                    otpExpiryTimer.innerText = 'Kedaluwarsa';
+                    otpExpiryTimer.style.color = 'var(--danger)';
+                    return;
+                }
+                const totalSec = Math.ceil(remainingMs / 1000);
+                const mins = String(Math.floor(totalSec / 60)).padStart(2, '0');
+                const secs = String(totalSec % 60).padStart(2, '0');
+                otpExpiryTimer.innerText = `${mins}:${secs}`;
+                otpExpiryTimer.style.color = totalSec <= 60 ? 'var(--danger)' : 'var(--primary-blue)';
+            }, 1000);
+
+            // Timer jeda kirim ulang 60 detik (anti-spam)
+            let cooldownSec = 60;
+            btnResendOtp.disabled = true;
+            btnResendOtp.innerText = `Kirim Ulang (${cooldownSec}d)`;
+
+            resendInterval = setInterval(() => {
+                cooldownSec -= 1;
+                if (cooldownSec <= 0) {
+                    clearInterval(resendInterval);
+                    btnResendOtp.disabled = false;
+                    btnResendOtp.innerText = 'Kirim Ulang Kode';
+                } else {
+                    btnResendOtp.innerText = `Kirim Ulang (${cooldownSec}d)`;
+                }
+            }, 1000);
+        }
+
+        async function issueAndSendOtp(name, email, password) {
+            const otpCode = generateSecureOtp();
+            const otpSalt = generateSalt();
+            const otpHash = await hashPassword(otpCode, otpSalt);
+
+            await sendVerificationOtpEmail(email, name, otpCode);
+
+            pendingReg = {
+                name: name,
+                email: email,
+                password: password,
+                otpSalt: otpSalt,
+                otpHash: otpHash,
+                expiresAt: Date.now() + 5 * 60 * 1000,
+                attempts: 0
+            };
+
+            document.getElementById('otpTargetEmail').innerText = email;
+            otpInput.value = '';
+            otpExpiryTimer.innerText = '05:00';
+            otpExpiryTimer.style.color = 'var(--primary-blue)';
+
+            step1El.style.display = 'none';
+            step2El.style.display = 'block';
+            startOtpTimers();
+            setTimeout(() => otpInput.focus(), 100);
+        }
+
+        otpInput.addEventListener('input', () => {
+            otpInput.value = otpInput.value.replace(/[^0-9]/g, '').slice(0, 6);
+        });
+
         registerForm.addEventListener('submit', async function (e) {
             e.preventDefault();
+
+            // 1. Cek Honeypot anti-bot
+            const honeypot = document.getElementById('websiteUrl');
+            if (honeypot && honeypot.value.trim() !== '') {
+                return;
+            }
+
+            // 2. Cek kecepatan pengisian manusiawi (minimal 2 detik)
+            if (Date.now() - formOpenedAt < 2000) {
+                AppModal.show({
+                    title: 'Terlalu Cepat',
+                    message: 'Silakan periksa kembali data pendaftaran Anda sebelum mengirim.',
+                    type: 'alert',
+                    icon: '🛡️'
+                });
+                return;
+            }
+
             const name = document.getElementById('name').value.trim();
             const email = document.getElementById('email').value.trim().toLowerCase();
             const password = document.getElementById('password').value;
 
-            let users = Storage.getUsers();
+            const users = Storage.getUsers();
             if (users.find(u => u.email.toLowerCase() === email)) {
                 AppModal.show({
                     title: 'Email Terdaftar',
@@ -104,36 +255,159 @@ document.addEventListener('DOMContentLoaded', () => {
                 return;
             }
 
-            const salt = generateSalt();
-            const passwordHash = await hashPassword(password, salt);
+            btnSendOtp.disabled = true;
+            btnSendOtp.innerText = 'Mengirim Kode...';
 
-            const newUser = {
-                name: name,
-                email: email,
-                salt: salt,
-                passwordHash: passwordHash,
-                data: {
-                    transactions: [],
-                    wishlists: [],
-                    habits: [],
-                    activities: [],
-                    needs: []
+            try {
+                await issueAndSendOtp(name, email, password);
+                if (typeof AppToast === 'function') {
+                    AppToast('Kode verifikasi dikirim ke email Anda');
                 }
-            };
+            } catch (err) {
+                AppModal.show({
+                    title: 'Gagal Mengirim Kode',
+                    message: err && err.message ? err.message : 'Pastikan email valid dan koneksi internet aktif.',
+                    type: 'alert',
+                    icon: '⚠️'
+                });
+            } finally {
+                btnSendOtp.disabled = false;
+                btnSendOtp.innerText = 'Kirim Kode Verifikasi';
+            }
+        });
 
-            users.push(newUser);
-            Storage.saveUsers(users);
+        btnResendOtp.addEventListener('click', async () => {
+            if (!pendingReg || btnResendOtp.disabled) return;
+            btnResendOtp.disabled = true;
+            btnResendOtp.innerText = 'Mengirim...';
 
-            const targetLogin = typeof getLoginUrl === 'function' ? getLoginUrl() : './';
-            AppModal.show({
-                title: 'Pendaftaran Berhasil',
-                message: 'Akun Anda telah dibuat dengan enkripsi SHA-256. Silakan masuk sekarang.',
-                type: 'alert',
-                icon: '✅',
-                onConfirm: () => {
-                    window.location.href = targetLogin;
+            try {
+                await issueAndSendOtp(pendingReg.name, pendingReg.email, pendingReg.password);
+                if (typeof AppToast === 'function') {
+                    AppToast('Kode baru telah dikirim ke email');
                 }
-            });
+            } catch (err) {
+                btnResendOtp.disabled = false;
+                btnResendOtp.innerText = 'Kirim Ulang Kode';
+                AppModal.show({
+                    title: 'Gagal Kirim Ulang',
+                    message: err && err.message ? err.message : 'Gagal mengirim ulang kode verifikasi.',
+                    type: 'alert',
+                    icon: '⚠️'
+                });
+            }
+        });
+
+        btnBackToForm.addEventListener('click', () => {
+            clearTimers();
+            pendingReg = null;
+            step2El.style.display = 'none';
+            step1El.style.display = 'block';
+        });
+
+        otpVerifyForm.addEventListener('submit', async function (e) {
+            e.preventDefault();
+            if (!pendingReg) return;
+
+            if (Date.now() > pendingReg.expiresAt) {
+                AppModal.show({
+                    title: 'Kode Kedaluwarsa',
+                    message: 'Masa berlaku kode 5 menit telah habis. Silakan tekan Kirim Ulang Kode.',
+                    type: 'alert',
+                    icon: '⌛'
+                });
+                return;
+            }
+
+            if (pendingReg.attempts >= 5) {
+                AppModal.show({
+                    title: 'Batas Percobaan Habis',
+                    message: 'Terlalu banyak salah memasukkan kode. Silakan kirim ulang kode baru.',
+                    type: 'alert',
+                    icon: '🔒'
+                });
+                return;
+            }
+
+            const enteredCode = otpInput.value.trim();
+            if (enteredCode.length !== 6) {
+                AppModal.show({
+                    title: 'Kode Tidak Lengkap',
+                    message: 'Masukkan 6 digit angka kode verifikasi dari email Anda.',
+                    type: 'alert',
+                    icon: '⚠️'
+                });
+                return;
+            }
+
+            btnVerifyOtp.disabled = true;
+            btnVerifyOtp.innerText = 'Memverifikasi...';
+
+            try {
+                const enteredHash = await hashPassword(enteredCode, pendingReg.otpSalt);
+                if (enteredHash !== pendingReg.otpHash) {
+                    pendingReg.attempts += 1;
+                    const sisa = 5 - pendingReg.attempts;
+                    AppModal.show({
+                        title: 'Kode Salah',
+                        message: sisa > 0
+                            ? `Kode verifikasi tidak cocok. Sisa kesempatan: ${sisa} kali.`
+                            : 'Kesempatan habis. Silakan tekan Kirim Ulang Kode.',
+                        type: 'alert',
+                        icon: '❌'
+                    });
+                    return;
+                }
+
+                // Kode valid -> buat akun permanen dengan hash SHA-256
+                const users = Storage.getUsers();
+                if (users.find(u => u.email.toLowerCase() === pendingReg.email)) {
+                    AppModal.show({
+                        title: 'Email Terdaftar',
+                        message: 'Email ini sudah terdaftar. Silakan masuk.',
+                        type: 'alert',
+                        icon: 'ℹ️'
+                    });
+                    return;
+                }
+
+                const salt = generateSalt();
+                const passwordHash = await hashPassword(pendingReg.password, salt);
+
+                const newUser = {
+                    name: pendingReg.name,
+                    email: pendingReg.email,
+                    emailVerified: true,
+                    salt: salt,
+                    passwordHash: passwordHash,
+                    data: {
+                        transactions: [],
+                        wishlists: [],
+                        habits: [],
+                        activities: [],
+                        needs: []
+                    }
+                };
+
+                users.push(newUser);
+                Storage.saveUsers(users);
+                clearTimers();
+                pendingReg = null;
+
+                const targetLogin = typeof getLoginUrl === 'function' ? getLoginUrl() : './';
+                AppModal.show({
+                    title: 'Verifikasi Berhasil',
+                    message: 'Email terverifikasi dan akun Anda berhasil dibuat. Silakan masuk sekarang.',
+                    type: 'alert',
+                    icon: '✅',
+                    onConfirm: () => {
+                        window.location.href = targetLogin;
+                    }
+                });
+            } finally {
+                btnVerifyOtp.disabled = false;
+                btnVerifyOtp.innerText = 'Verifikasi & Buat Akun';
+            }
         });
     }
 

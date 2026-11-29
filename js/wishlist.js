@@ -284,7 +284,7 @@ function renderWishlist(searchQuery = '') {
         let detailHtml = '';
         if (isFinansial) {
             detailHtml = `
-                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #e2e8f0;">
                     <span>Terkumpul: ${formatRupiah(collected)}</span>
                     <span>Target: ${formatRupiah(targetPrice)}</span>
                 </div>
@@ -306,7 +306,7 @@ function renderWishlist(searchQuery = '') {
 
                 const scheduleHtml = m.date
                     ? `<div class="step-schedule-text">📅 Jadwal: ${escapeAttr(formatIndoDate(m.date))}</div>`
-                    : `<div class="step-schedule-text" style="color: #94a3b8;">📅 Jadwal belum diatur</div>`;
+                    : `<div class="step-schedule-text">📅 Jadwal belum diatur</div>`;
 
                 return `
                     <div class="step-row-item">
@@ -342,7 +342,7 @@ function renderWishlist(searchQuery = '') {
 
             detailHtml = `
                 <div class="step-list-box">
-                    <div style="font-size: 11px; font-weight: 700; color: var(--primary-blue); margin-bottom: 4px;">
+                    <div style="font-size: 11px; font-weight: 700; color: #34d399; margin-bottom: 4px;">
                         📋 Tahapan Seleksi / Pencapaian:
                     </div>
                     ${stepsListHtml}
@@ -350,7 +350,7 @@ function renderWishlist(searchQuery = '') {
                 </div>
             `;
         } else {
-            detailHtml = `<div style="font-size: 12px; font-weight: 600; color: var(--primary-blue); margin-bottom: 4px;">🎯 Target Pencapaian Kerja & Pribadi</div>`;
+            detailHtml = `<div style="font-size: 12px; font-weight: 600; color: #34d399; margin-bottom: 4px;">🎯 Target Pencapaian Kerja & Pribadi</div>`;
         }
 
         let dateHtml = `Mulai: ${tglMulai} • Tenggat: ${tglTarget}`;
@@ -373,8 +373,8 @@ function renderWishlist(searchQuery = '') {
         } else {
             actionButtons = `
                 ${isFinansial ? `<button type="button" class="btn-icon btn-save-money" onclick="openSaveModal('${ws.id}')">+ Nabung</button>` : ''}
-                <button type="button" class="btn-icon" style="color: white; background: var(--success);" onclick="markAsDone('${ws.id}')">${isFinansial ? '✔ Selesai' : '🎉 Diterima'}</button>
-                ${!isFinansial ? `<button type="button" class="btn-icon" style="color: white; background: var(--danger);" onclick="markAsFailed('${ws.id}')">✕ Tidak Lolos</button>` : ''}
+                <button type="button" class="btn-icon" style="color: #ffffff; background: #16a34a; border-color: #22c55e;" onclick="markAsDone('${ws.id}')">${isFinansial ? '✔ Selesai' : '🎉 Diterima'}</button>
+                ${!isFinansial ? `<button type="button" class="btn-icon" style="color: #ffffff; background: #dc2626; border-color: #ef4444;" onclick="markAsFailed('${ws.id}')">✕ Tidak Lolos</button>` : ''}
                 <button type="button" class="btn-icon btn-edit" onclick="editWishlist('${ws.id}')">Edit</button>
                 <button type="button" class="btn-icon btn-delete" onclick="deleteWishlist('${ws.id}')">Hapus</button>
             `;

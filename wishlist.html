@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#1d4ed8">
+    <meta name="theme-color" content="#070b14">
     <title>Target & Wishlist - DompetKu</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -14,8 +14,9 @@
             display: none;
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.58);
-            backdrop-filter: blur(2px);
+            background: rgba(2, 6, 23, 0.74);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
             z-index: 2000;
             padding: 20px;
             align-items: center;
@@ -27,12 +28,19 @@
         }
 
         .modal-box {
-            background: #ffffff;
+            background: rgba(15, 23, 42, 0.9);
+            backdrop-filter: blur(24px) saturate(175%);
+            -webkit-backdrop-filter: blur(24px) saturate(175%);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            border-top: 1px solid rgba(255, 255, 255, 0.26);
+            color: #f8fafc;
             width: 100%;
             max-width: 390px;
-            border-radius: 18px;
+            border-radius: 20px;
             padding: 22px 20px;
-            box-shadow: 0 20px 35px rgba(15, 23, 42, 0.24);
+            box-shadow:
+                0 25px 60px rgba(0, 0, 0, 0.72),
+                inset 0 1px 0 rgba(255, 255, 255, 0.12);
             text-align: left;
             animation: modalPop 0.18s ease-out;
         }
@@ -52,13 +60,13 @@
         .modal-box h3 {
             font-size: 17px;
             font-weight: 700;
-            color: #0f172a;
+            color: #f8fafc;
             margin: 0 0 4px 0;
         }
 
         .modal-subtitle {
             font-size: 13px;
-            color: #64748b;
+            color: #94a3b8;
             margin: 0 0 16px 0;
             line-height: 1.4;
         }
@@ -71,18 +79,20 @@
         }
 
         .quick-nominal-btn {
-            background: #eff6ff;
-            color: #1d4ed8;
-            border: 1px solid #bfdbfe;
+            background: rgba(14, 165, 233, 0.16);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.32);
             border-radius: 8px;
             padding: 5px 10px;
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
+            transition: background 0.15s ease;
         }
 
+        .quick-nominal-btn:hover,
         .quick-nominal-btn:active {
-            background: #dbeafe;
+            background: rgba(14, 165, 233, 0.28);
         }
 
         .modal-checkbox-row {
@@ -90,9 +100,9 @@
             align-items: center;
             gap: 10px;
             font-size: 13px;
-            color: #334155;
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
+            color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
             padding: 10px 12px;
             border-radius: 10px;
             margin: 14px 0 18px 0;
@@ -102,7 +112,7 @@
         .modal-checkbox-row input[type="checkbox"] {
             width: 17px;
             height: 17px;
-            accent-color: #1d4ed8;
+            accent-color: #10b981;
             flex-shrink: 0;
         }
 
@@ -126,10 +136,19 @@
             z-index: 3000 !important;
         }
 
-        /* Kartu Input Tahapan di Form */
+        /* Wadah & Kartu Input Tahapan di Form */
+        .non-financial-box {
+            display: none;
+            margin-bottom: 14px;
+            background: rgba(7, 13, 25, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            border-radius: 14px;
+        }
+
         .milestone-row {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255, 255, 255, 0.12);
             border-radius: 12px;
             padding: 10px;
             display: flex;
@@ -153,22 +172,22 @@
             display: block;
             font-size: 10px;
             font-weight: 700;
-            color: #64748b;
+            color: #94a3b8;
             margin-bottom: 3px;
         }
 
         /* Daftar Tahapan & Status dengan Tanggal di Kartu Target */
         .step-list-box {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            padding: 10px 12px;
-            border-radius: 12px;
-            margin-bottom: 8px;
+            background: rgba(7, 13, 25, 0.55);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 11px 12px;
+            border-radius: 14px;
+            margin-bottom: 10px;
         }
 
         .step-row-item {
-            padding: 9px 0;
-            border-bottom: 1px dashed #cbd5e1;
+            padding: 10px 0;
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.12);
         }
 
         .step-row-item:last-child {
@@ -187,17 +206,17 @@
         .step-label {
             font-size: 13px;
             font-weight: 700;
-            color: #1e293b;
+            color: #f1f5f9;
             line-height: 1.35;
         }
 
         .step-label.is-passed,
         .step-label.is-accepted {
-            color: #059669;
+            color: #34d399;
         }
 
         .step-label.is-failed {
-            color: #dc2626;
+            color: #f87171;
             text-decoration: line-through;
         }
 
@@ -212,29 +231,32 @@
         }
 
         .step-result-tag.tag-pending {
-            background: #e2e8f0;
-            color: #475569;
+            background: rgba(148, 163, 184, 0.16);
+            color: #cbd5e1;
+            border: 1px solid rgba(255, 255, 255, 0.12);
         }
 
         .step-result-tag.tag-passed {
-            background: #dcfce7;
-            color: #15803d;
+            background: rgba(16, 185, 129, 0.18);
+            color: #6ee7b7;
+            border: 1px solid rgba(52, 211, 153, 0.3);
         }
 
         .step-result-tag.tag-accepted {
-            background: #d1fae5;
-            color: #065f46;
-            border: 1px solid #6ee7b7;
+            background: rgba(16, 185, 129, 0.24);
+            color: #a7f3d0;
+            border: 1px solid rgba(52, 211, 153, 0.42);
         }
 
         .step-result-tag.tag-failed {
-            background: #fee2e2;
-            color: #b91c1c;
+            background: rgba(239, 68, 68, 0.18);
+            color: #fca5a5;
+            border: 1px solid rgba(248, 113, 113, 0.3);
         }
 
         .step-schedule-text {
             font-size: 11px;
-            color: #64748b;
+            color: #94a3b8;
             margin-top: 3px;
             font-weight: 500;
         }
@@ -247,56 +269,102 @@
         }
 
         .step-pill-btn {
-            border: 1px solid #cbd5e1;
-            background: #ffffff;
-            color: #475569;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            background: rgba(255, 255, 255, 0.06);
+            color: #cbd5e1;
             font-size: 11px;
             font-weight: 700;
-            padding: 4px 9px;
-            border-radius: 7px;
+            padding: 5px 10px;
+            border-radius: 8px;
             cursor: pointer;
             transition: all 0.15s ease;
         }
 
+        .step-pill-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.24);
+            color: #f8fafc;
+        }
+
         .step-pill-btn.active-passed {
             background: #16a34a;
-            border-color: #15803d;
+            border-color: #22c55e;
             color: #ffffff;
         }
 
         .step-pill-btn.active-accepted {
             background: #059669;
-            border-color: #047857;
+            border-color: #10b981;
             color: #ffffff;
         }
 
         .step-pill-btn.active-failed {
-            background: #ef4444;
-            border-color: #dc2626;
+            background: #dc2626;
+            border-color: #ef4444;
             color: #ffffff;
         }
 
         .step-pill-btn:disabled {
-            opacity: 0.65;
+            opacity: 0.55;
             cursor: default;
         }
 
         .btn-add-next-stage {
             margin-top: 8px;
             width: 100%;
-            background: #eff6ff;
-            color: #1d4ed8;
-            border: 1px dashed #93c5fd;
-            border-radius: 8px;
-            padding: 6px 10px;
-            font-size: 11px;
+            background: rgba(14, 165, 233, 0.14);
+            color: #7dd3fc;
+            border: 1px dashed rgba(56, 189, 248, 0.38);
+            border-radius: 9px;
+            padding: 7px 10px;
+            font-size: 11.5px;
             font-weight: 700;
             cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-add-next-stage:hover {
+            background: rgba(14, 165, 233, 0.22);
+            border-color: rgba(56, 189, 248, 0.55);
+        }
+
+        .badge-berjalan {
+            background: rgba(14, 165, 233, 0.18);
+            color: #7dd3fc;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .badge-selesai {
+            background: rgba(16, 185, 129, 0.18);
+            color: #6ee7b7;
+            border: 1px solid rgba(52, 211, 153, 0.3);
         }
 
         .badge-gagal {
-            background: #fee2e2;
-            color: #b91c1c;
+            background: rgba(239, 68, 68, 0.18);
+            color: #fca5a5;
+            border: 1px solid rgba(248, 113, 113, 0.3);
+        }
+
+        .progress-container {
+            width: 100%;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 8px 0 4px 0;
+        }
+
+        .progress-container .progress-bar {
+            height: 100%;
+            margin: 0;
+            background: linear-gradient(90deg, #10b981, #38bdf8);
+            border-radius: 999px;
+            transition: width 0.3s ease;
+        }
+
+        .progress-container .progress-bar.success {
+            background: linear-gradient(90deg, #10b981, #34d399);
         }
     </style>
 </head>
@@ -358,8 +426,7 @@
                 </div>
 
                 <!-- Input Tahapan Non-Finansial -->
-                <div id="nonFinancialInputs"
-                    style="display: none; margin-bottom: 14px; background: var(--bg-app); padding: 12px; border-radius: 12px;">
+                <div id="nonFinancialInputs" class="non-financial-box">
                     <label
                         style="display: block; font-weight: 700; font-size: 13px; color: var(--dark-grey); margin-bottom: 4px;">
                         📋 Tahapan Seleksi / Pencapaian
@@ -370,8 +437,7 @@
                     </p>
                     <div id="milestoneInputsContainer"
                         style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px;"></div>
-                    <button type="button" class="btn btn-outline btn-sm" style="background: var(--white);"
-                        onclick="addMilestoneInput()">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="addMilestoneInput()">
                         + Tambah Tahapan
                     </button>
                 </div>

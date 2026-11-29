@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#1d4ed8">
+    <meta name="theme-color" content="#070b14">
     <title>Kalender Konsistensi - DompetKu</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
@@ -32,8 +32,8 @@
                 <div style="font-size: 34px; margin-bottom: 8px;">📅</div>
                 <h3 style="margin-bottom: 6px;">Belum Ada Habit</h3>
                 <p style="font-size: 13px; color: var(--grey); margin-bottom: 14px;">
-                    Mulai bangun kebiasaan harian Anda. Cek-in berhasil akan berwarna hijau, sedangkan gagal atau
-                    terlewat otomatis berwarna merah.
+                    Mulai bangun kebiasaan harian Anda. Tanggal yang terlewat tetap bisa diisi belakangan, dan setiap
+                    kegagalan akan mencatat alasannya.
                 </p>
                 <button type="button" class="btn btn-primary" onclick="switchTabHabit('buat')">+ Buat Habit
                     Pertama</button>
@@ -78,6 +78,7 @@
                                 ✕ Gagal
                             </button>
                         </div>
+                        <div id="todayFailReasonBox" class="fail-reason-inline" style="display: none;"></div>
                     </div>
 
                     <!-- Statistik Konsistensi -->
@@ -90,13 +91,13 @@
                             <span class="stat-num" id="statFailedCount">0</span>
                             <span class="stat-lbl">Gagal</span>
                         </div>
+                        <div class="habit-stat-pill slate">
+                            <span class="stat-num" id="statMissedCount">0</span>
+                            <span class="stat-lbl">Tdk Cek-in</span>
+                        </div>
                         <div class="habit-stat-pill blue">
                             <span class="stat-num" id="statConsistencyPct">0%</span>
-                            <span class="stat-lbl">Konsistensi</span>
-                        </div>
-                        <div class="habit-stat-pill amber">
-                            <span class="stat-num" id="statStreakCount">0</span>
-                            <span class="stat-lbl">Streak</span>
+                            <span class="stat-lbl" id="statStreakSub">Streak 0h</span>
                         </div>
                     </div>
                 </div>
@@ -111,7 +112,8 @@
 
                     <div class="cal-legend">
                         <span><i class="legend-dot green"></i> Berhasil</span>
-                        <span><i class="legend-dot red"></i> Gagal / Tidak Cek-in</span>
+                        <span><i class="legend-dot red"></i> Gagal</span>
+                        <span><i class="legend-dot missed"></i> Tidak Cek-in</span>
                         <span><i class="legend-dot today"></i> Hari Ini</span>
                     </div>
 
@@ -127,9 +129,17 @@
                     <div class="cal-days-grid" id="habitCalendarGrid"></div>
 
                     <p style="font-size: 11px; color: var(--grey); text-align: center; margin: 10px 0 0 0;">
-                        Status tanggal yang sudah hijau (Berhasil) atau merah (Gagal) bersifat permanen dan tidak dapat
-                        diubah kembali.
+                        Ketuk tanggal berstatus <strong>Tidak Cek-in</strong> pada kalender untuk mengisi cek-in susulan,
+                        atau ketuk tanggal merah untuk melihat alasan gagal.
                     </p>
+                </div>
+
+                <!-- Riwayat Alasan Gagal Habit Aktif -->
+                <div class="card" id="failHistoryCard" style="display: none;">
+                    <div class="section-title">
+                        <span>📝 Riwayat Alasan Gagal</span>
+                    </div>
+                    <div id="failHistoryList"></div>
                 </div>
 
                 <!-- Daftar Semua Habit Hari Ini -->
@@ -167,15 +177,75 @@
                 </div>
 
                 <div class="habit-color-rule-box">
-                    <div>🟩 <strong>Berhasil:</strong> Otomatis berwarna hijau saat cek-in dan terkunci permanen.</div>
-                    <div>🟥 <strong>Gagal / Tidak Cek-in:</strong> Otomatis dihitung gagal dan berwarna merah permanen
-                        jika terlewat.</div>
+                    <div>🟩 <strong>Berhasil:</strong> Tercatat hijau dan terkunci permanen.</div>
+                    <div>🟥 <strong>Gagal:</strong> Wajib mengisi alasan gagal sebelum disimpan permanen.</div>
+                    <div>⬜ <strong>Tidak Cek-in:</strong> Tanggal yang terlewat tidak otomatis merah dan masih bisa diisi
+                        susulan lewat kalender.</div>
                 </div>
 
                 <button type="submit" class="btn btn-primary mt-1" id="btnSubmitHabit">Simpan Habit</button>
                 <button type="button" class="btn btn-outline mt-1" id="btnCancelEditHabit" style="display: none;"
                     onclick="cancelEditHabit()">Batal Edit</button>
             </form>
+        </div>
+    </div>
+
+    <!-- MODAL KHUSUS CEK-IN SUSULAN / ALASAN GAGAL / DETAIL TANGGAL -->
+    <div class="app-modal-overlay" id="habitActionOverlay">
+        <div class="app-modal-box" style="text-align: left;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                <span id="habitModalBadge" class="habit-status-pill pending">Detail Tanggal</span>
+                <button type="button" class="habit-modal-close" onclick="closeHabitActionModal()">✕</button>
+            </div>
+            <div class="app-modal-title" id="habitModalTitle" style="margin-bottom: 4px;">Judul Modal</div>
+            <div class="app-modal-message" id="habitModalSub" style="margin-bottom: 14px;">Subjudul</div>
+
+            <!-- Konten Pilihan Cek-in Tanggal Susulan -->
+            <div id="habitModalCheckinSection" style="display: none;">
+                <div class="checkin-btn-grid">
+                    <button type="button" class="btn-checkin success" id="modalBtnSuccess">
+                        ✔ Berhasil
+                    </button>
+                    <button type="button" class="btn-checkin failed" id="modalBtnFailed">
+                        ✕ Gagal
+                    </button>
+                </div>
+            </div>
+
+            <!-- Konten Form Input Alasan Gagal -->
+            <div id="habitModalReasonSection" style="display: none;">
+                <label style="display: block; font-size: 12px; font-weight: 700; color: #cbd5e1; margin-bottom: 7px;">
+                    Pilih atau Tulis Alasan Gagal:
+                </label>
+                <div class="reason-chips-wrap" id="reasonQuickChips">
+                    <button type="button" class="reason-chip" onclick="pickQuickReason('Ketiduran / Lelah')">😴
+                        Ketiduran / Lelah</button>
+                    <button type="button" class="reason-chip" onclick="pickQuickReason('Sibuk / Lembur')">💼 Sibuk /
+                        Lembur</button>
+                    <button type="button" class="reason-chip" onclick="pickQuickReason('Kurang Fit / Sakit')">🤒 Kurang
+                        Fit</button>
+                    <button type="button" class="reason-chip" onclick="pickQuickReason('Lupa Jadwal')">⏰ Lupa
+                        Jadwal</button>
+                </div>
+                <textarea id="habitFailReasonInput" class="form-control" rows="3"
+                    placeholder="Tuliskan alasan mengapa habit ini gagal dilakukan..."
+                    style="margin-top: 8px; resize: none;"></textarea>
+                <div class="app-modal-actions" style="margin-top: 14px;">
+                    <button type="button" class="app-modal-btn app-modal-btn-cancel"
+                        onclick="closeHabitActionModal()">Batal</button>
+                    <button type="button" class="app-modal-btn app-modal-btn-danger" id="btnConfirmFailReason">Simpan
+                        Gagal</button>
+                </div>
+            </div>
+
+            <!-- Konten Info Tanggal yang Sudah Tercatat -->
+            <div id="habitModalDetailSection" style="display: none;">
+                <div id="habitModalDetailBox" class="fail-reason-inline" style="margin-top: 0;"></div>
+                <div class="app-modal-actions" style="margin-top: 14px;">
+                    <button type="button" class="app-modal-btn app-modal-btn-confirm"
+                        onclick="closeHabitActionModal()">Tutup</button>
+                </div>
+            </div>
         </div>
     </div>
 

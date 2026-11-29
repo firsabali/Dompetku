@@ -2,6 +2,7 @@
     let selectedHabitId = null;
     let viewYear = new Date().getFullYear();
     let viewMonth = new Date().getMonth();
+    let pendingFailTarget = null;
 
     function escapeHtml(str) {
         return String(str || '')
@@ -42,29 +43,23 @@
         return dateStr;
     }
 
-    // Otomatis menandai hari sebelumnya yang tidak cek-in sebagai Gagal (merah permanen)
-    function syncMissedDaysAsFailed() {
+    // Bersihkan catatan gagal otomatis lama (auto: true) agar kembali menjadi status "Tidak Cek-in"
+    function cleanLegacyAutoFailed() {
         const data = Storage.getUserData();
         const habits = Array.isArray(data.habits) ? data.habits : [];
-        const todayStr = getTodayStr();
-        const todayDate = parseYMD(todayStr);
         let changed = false;
 
         habits.forEach(habit => {
             if (!habit.records || typeof habit.records !== 'object') {
                 habit.records = {};
+                return;
             }
-            if (!habit.startDate || habit.startDate >= todayStr) return;
-
-            const cursor = parseYMD(habit.startDate);
-            while (cursor < todayDate) {
-                const dStr = formatYMD(cursor);
-                if (!habit.records[dStr] || !habit.records[dStr].status) {
-                    habit.records[dStr] = { status: 'failed', auto: true };
+            Object.keys(habit.records).forEach(dStr => {
+                if (habit.records[dStr] && habit.records[dStr].auto === true) {
+                    delete habit.records[dStr];
                     changed = true;
                 }
-                cursor.setDate(cursor.getDate() + 1);
-            }
+            });
         });
 
         if (changed) {
@@ -73,7 +68,8 @@
         }
     }
 
-    // Evaluasi status tanggal: hijau untuk berhasil, merah untuk gagal atau tidak cek-in harian
+    // Evaluasi status tanggal:
+    // 'success' = hijau, 'failed' = merah (dengan alasan), 'missed' = Tidak Cek-in (tanggal lewat belum diisi), 'pending' = hari ini belum cek-in
     function getEffectiveDayStatus(habit, dateStr, todayStr) {
         if (!habit.startDate || dateStr < habit.startDate) return 'before';
         if (dateStr > todayStr) return 'future';
@@ -82,13 +78,14 @@
         if (rec && rec.status === 'success') return 'success';
         if (rec && rec.status === 'failed') return 'failed';
 
-        if (dateStr < todayStr) return 'failed';
+        if (dateStr < todayStr) return 'missed';
         return 'pending';
     }
 
     function calculateHabitStats(habit, todayStr) {
         let success = 0;
         let failed = 0;
+        let missed = 0;
 
         if (habit.startDate && habit.startDate <= todayStr) {
             const cursor = parseYMD(habit.startDate);
@@ -99,12 +96,13 @@
                 const st = getEffectiveDayStatus(habit, dStr, todayStr);
                 if (st === 'success') success++;
                 else if (st === 'failed') failed++;
+                else if (st === 'missed') missed++;
                 cursor.setDate(cursor.getDate() + 1);
             }
         }
 
-        const total = success + failed;
-        const pct = total > 0 ? Math.round((success / total) * 100) : 0;
+        const totalEvaluated = success + failed + missed;
+        const pct = totalEvaluated > 0 ? Math.round((success / totalEvaluated) * 100) : 0;
 
         let streak = 0;
         if (habit.startDate && habit.startDate <= todayStr) {
@@ -126,7 +124,7 @@
             }
         }
 
-        return { success, failed, pct, streak };
+        return { success, failed, missed, pct, streak };
     }
 
     window.switchTabHabit = function (tabName) {
@@ -162,7 +160,7 @@
         renderHabitPage();
     };
 
-    window.setHabitDayStatus = function (habitId, dateStr, newStatus) {
+    function saveHabitRecord(habitId, dateStr, newStatus, reasonText) {
         const todayStr = getTodayStr();
         const data = Storage.getUserData();
         const idx = (data.habits || []).findIndex(h => String(h.id) === String(habitId));
@@ -171,7 +169,48 @@
         const habit = data.habits[idx];
         const currentStatus = getEffectiveDayStatus(habit, dateStr, todayStr);
 
-        // Status yang sudah hijau (success) atau merah (failed) bersifat paten dan tidak bisa diubah
+        if (currentStatus === 'success' || currentStatus === 'failed') {
+            if (typeof AppToast === 'function') {
+                AppToast('Status tanggal ini sudah permanen');
+            }
+            return;
+        }
+
+        if (currentStatus !== 'pending' && currentStatus !== 'missed') return;
+
+        if (!habit.records || typeof habit.records !== 'object') {
+            habit.records = {};
+        }
+
+        if (newStatus === 'failed') {
+            habit.records[dateStr] = {
+                status: 'failed',
+                reason: String(reasonText || '').trim()
+            };
+        } else {
+            habit.records[dateStr] = {
+                status: 'success'
+            };
+        }
+
+        Storage.saveUserData(data);
+        renderHabitPage();
+
+        if (typeof AppToast === 'function') {
+            AppToast(newStatus === 'success'
+                ? `Berhasil tercatat (${formatIndoDate(dateStr)})`
+                : `Gagal & alasan tercatat (${formatIndoDate(dateStr)})`
+            );
+        }
+    }
+
+    window.setHabitDayStatus = function (habitId, dateStr, newStatus) {
+        const todayStr = getTodayStr();
+        const data = Storage.getUserData();
+        const habit = (data.habits || []).find(h => String(h.id) === String(habitId));
+        if (!habit) return;
+
+        const currentStatus = getEffectiveDayStatus(habit, dateStr, todayStr);
         if (currentStatus === 'success' || currentStatus === 'failed') {
             if (typeof AppToast === 'function') {
                 AppToast('Status sudah permanen dan tidak dapat diubah');
@@ -179,28 +218,125 @@
             return;
         }
 
-        if (currentStatus !== 'pending') return;
+        if (currentStatus !== 'pending' && currentStatus !== 'missed') return;
 
-        if (!habit.records || typeof habit.records !== 'object') {
-            habit.records = {};
+        if (newStatus === 'failed') {
+            openFailReasonModal(habitId, dateStr);
+            return;
         }
 
-        habit.records[dateStr] = { status: newStatus };
-        Storage.saveUserData(data);
-        renderHabitPage();
-
-        if (typeof AppToast === 'function') {
-            AppToast(newStatus === 'success'
-                ? `Berhasil tercatat (${formatIndoDate(dateStr)})`
-                : `Gagal tercatat (${formatIndoDate(dateStr)})`
-            );
-        }
+        saveHabitRecord(habitId, dateStr, 'success', '');
     };
 
     window.setTodayHabitStatus = function (status) {
         if (!selectedHabitId) return;
         setHabitDayStatus(selectedHabitId, getTodayStr(), status);
     };
+
+    window.closeHabitActionModal = function () {
+        const overlay = document.getElementById('habitActionOverlay');
+        if (overlay) overlay.classList.remove('show');
+        pendingFailTarget = null;
+    };
+
+    window.pickQuickReason = function (text) {
+        const input = document.getElementById('habitFailReasonInput');
+        if (!input) return;
+        input.value = text;
+        input.focus();
+    };
+
+    function openFailReasonModal(habitId, dateStr) {
+        const data = Storage.getUserData();
+        const habit = (data.habits || []).find(h => String(h.id) === String(habitId));
+        if (!habit) return;
+
+        pendingFailTarget = { habitId: String(habitId), dateStr };
+
+        const badge = document.getElementById('habitModalBadge');
+        badge.className = 'habit-status-pill failed';
+        badge.innerText = '❌ Catat Gagal';
+
+        document.getElementById('habitModalTitle').innerText = `${habit.icon || '🏃'} ${habit.name}`;
+        document.getElementById('habitModalSub').innerText = `Tanggal: ${formatIndoDate(dateStr)}`;
+
+        document.getElementById('habitModalCheckinSection').style.display = 'none';
+        document.getElementById('habitModalDetailSection').style.display = 'none';
+        document.getElementById('habitModalReasonSection').style.display = 'block';
+
+        const input = document.getElementById('habitFailReasonInput');
+        input.value = '';
+
+        const overlay = document.getElementById('habitActionOverlay');
+        overlay.classList.add('show');
+        setTimeout(() => input.focus(), 60);
+    }
+
+    function openMissedCheckinModal(habit, dateStr, isToday) {
+        const badge = document.getElementById('habitModalBadge');
+        badge.className = isToday ? 'habit-status-pill pending' : 'habit-status-pill missed';
+        badge.innerText = isToday ? '⏳ Belum Cek-in' : '⚠️ Tidak Cek-in';
+
+        document.getElementById('habitModalTitle').innerText = `${habit.icon || '🏃'} ${habit.name}`;
+        document.getElementById('habitModalSub').innerText = isToday
+            ? `Cek-in hari ini (${formatIndoDate(dateStr)})`
+            : `Isi cek-in susulan untuk tanggal ${formatIndoDate(dateStr)}`;
+
+        document.getElementById('habitModalReasonSection').style.display = 'none';
+        document.getElementById('habitModalDetailSection').style.display = 'none';
+        document.getElementById('habitModalCheckinSection').style.display = 'block';
+
+        const btnSuccess = document.getElementById('modalBtnSuccess');
+        const btnFailed = document.getElementById('modalBtnFailed');
+
+        const newBtnSuccess = btnSuccess.cloneNode(true);
+        const newBtnFailed = btnFailed.cloneNode(true);
+        btnSuccess.replaceWith(newBtnSuccess);
+        btnFailed.replaceWith(newBtnFailed);
+
+        newBtnSuccess.addEventListener('click', () => {
+            closeHabitActionModal();
+            saveHabitRecord(habit.id, dateStr, 'success', '');
+        });
+
+        newBtnFailed.addEventListener('click', () => {
+            openFailReasonModal(habit.id, dateStr);
+        });
+
+        document.getElementById('habitActionOverlay').classList.add('show');
+    }
+
+    function openRecordedDetailModal(habit, dateStr, status) {
+        const rec = (habit.records && habit.records[dateStr]) || {};
+        const badge = document.getElementById('habitModalBadge');
+        const detailBox = document.getElementById('habitModalDetailBox');
+
+        document.getElementById('habitModalTitle').innerText = `${habit.icon || '🏃'} ${habit.name}`;
+        document.getElementById('habitModalSub').innerText = `Tanggal: ${formatIndoDate(dateStr)}`;
+
+        document.getElementById('habitModalCheckinSection').style.display = 'none';
+        document.getElementById('habitModalReasonSection').style.display = 'none';
+        document.getElementById('habitModalDetailSection').style.display = 'block';
+
+        if (status === 'success') {
+            badge.className = 'habit-status-pill success';
+            badge.innerText = '✅ Berhasil';
+            detailBox.style.background = 'rgba(16, 185, 129, 0.14)';
+            detailBox.style.borderColor = 'rgba(52, 211, 153, 0.3)';
+            detailBox.style.color = '#a7f3d0';
+            detailBox.innerHTML = 'Habit berhasil diselesaikan pada tanggal ini.';
+        } else {
+            badge.className = 'habit-status-pill failed';
+            badge.innerText = '❌ Gagal';
+            detailBox.style.background = 'rgba(239, 68, 68, 0.14)';
+            detailBox.style.borderColor = 'rgba(248, 113, 113, 0.3)';
+            detailBox.style.color = '#fecaca';
+            const reasonText = rec.reason ? escapeHtml(rec.reason) : 'Tidak ada alasan tercatat.';
+            detailBox.innerHTML = `<strong>Alasan Gagal:</strong><br>${reasonText}`;
+        }
+
+        document.getElementById('habitActionOverlay').classList.add('show');
+    }
 
     window.handleCalendarCellClick = function (dateStr) {
         if (!selectedHabitId) return;
@@ -211,15 +347,13 @@
         const todayStr = getTodayStr();
         const current = getEffectiveDayStatus(habit, dateStr, todayStr);
 
-        if (current === 'success' || current === 'failed') {
-            if (typeof AppToast === 'function') {
-                AppToast('Status tanggal ini sudah permanen');
-            }
+        if (current === 'missed' || current === 'pending') {
+            openMissedCheckinModal(habit, dateStr, dateStr === todayStr);
             return;
         }
 
-        if (current === 'pending' && typeof AppToast === 'function') {
-            AppToast('Gunakan tombol Berhasil atau Gagal untuk cek-in hari ini');
+        if (current === 'success' || current === 'failed') {
+            openRecordedDetailModal(habit, dateStr, current);
         }
     };
 
@@ -246,24 +380,64 @@
 
             let cls = 'cal-day-cell';
             let clickAttr = '';
+            let titleAttr = '';
 
             if (status === 'before' || status === 'future') {
                 cls += ' disabled';
             } else {
                 clickAttr = `onclick="handleCalendarCellClick('${dateStr}')"`;
                 if (isToday) cls += ' is-today';
-                if (status === 'success') cls += ' status-success';
-                else if (status === 'failed') cls += ' status-failed';
+                if (status === 'success') {
+                    cls += ' status-success';
+                    titleAttr = 'title="Berhasil"';
+                } else if (status === 'failed') {
+                    cls += ' status-failed';
+                    titleAttr = 'title="Gagal - Ketuk untuk lihat alasan"';
+                } else if (status === 'missed') {
+                    cls += ' status-missed';
+                    titleAttr = 'title="Tidak Cek-in - Ketuk untuk isi"';
+                } else {
+                    titleAttr = 'title="Hari Ini - Belum Cek-in"';
+                }
             }
 
-            html += `<div class="${cls}" ${clickAttr}>${day}</div>`;
+            html += `<div class="${cls}" ${clickAttr} ${titleAttr}>${day}</div>`;
         }
 
         grid.innerHTML = html;
     }
 
+    function renderFailHistory(habit) {
+        const card = document.getElementById('failHistoryCard');
+        const listEl = document.getElementById('failHistoryList');
+        const records = (habit && habit.records) || {};
+
+        const failedDates = Object.keys(records)
+            .filter(dStr => records[dStr] && records[dStr].status === 'failed')
+            .sort((a, b) => b.localeCompare(a));
+
+        if (failedDates.length === 0) {
+            card.style.display = 'none';
+            listEl.innerHTML = '';
+            return;
+        }
+
+        card.style.display = 'block';
+        listEl.innerHTML = failedDates.map(dStr => {
+            const reason = records[dStr].reason
+                ? escapeHtml(records[dStr].reason)
+                : 'Tidak ada keterangan alasan.';
+            return `
+                <div class="fail-history-item">
+                    <div class="fail-history-date">❌ ${formatIndoDate(dStr)}</div>
+                    <div class="fail-history-text">${reason}</div>
+                </div>
+            `;
+        }).join('');
+    }
+
     function renderHabitPage() {
-        syncMissedDaysAsFailed();
+        cleanLegacyAutoFailed();
 
         const data = Storage.getUserData();
         const habits = Array.isArray(data.habits) ? data.habits : [];
@@ -301,7 +475,7 @@
         document.getElementById('activeHabitName').innerText = activeHabit.name;
         document.getElementById('activeHabitStart').innerText = `Mulai: ${formatIndoDate(activeHabit.startDate)}`;
 
-        // Status hari ini (terkunci setelah dipilih)
+        // Status hari ini
         const todayStatus = getEffectiveDayStatus(activeHabit, todayStr, todayStr);
         const isLockedToday = todayStatus === 'success' || todayStatus === 'failed';
         const isBeforeStart = todayStatus === 'before';
@@ -309,6 +483,7 @@
         const badgeEl = document.getElementById('todayStatusBadge');
         const btnOk = document.getElementById('btnCheckSuccess');
         const btnFail = document.getElementById('btnCheckFailed');
+        const todayReasonBox = document.getElementById('todayFailReasonBox');
 
         btnOk.classList.toggle('selected', todayStatus === 'success');
         btnFail.classList.toggle('selected', todayStatus === 'failed');
@@ -317,27 +492,36 @@
 
         if (todayStatus === 'success') {
             badgeEl.className = 'habit-status-pill success';
-            badgeEl.innerText = '✅ Berhasil (Permanen)';
+            badgeEl.innerText = '✅ Berhasil';
+            todayReasonBox.style.display = 'none';
         } else if (todayStatus === 'failed') {
             badgeEl.className = 'habit-status-pill failed';
-            badgeEl.innerText = '❌ Gagal (Permanen)';
+            badgeEl.innerText = '❌ Gagal';
+            const todayRec = activeHabit.records && activeHabit.records[todayStr];
+            const reasonTxt = todayRec && todayRec.reason ? escapeHtml(todayRec.reason) : '-';
+            todayReasonBox.innerHTML = `<strong>Alasan Gagal:</strong> ${reasonTxt}`;
+            todayReasonBox.style.display = 'block';
         } else if (isBeforeStart) {
             badgeEl.className = 'habit-status-pill pending';
             badgeEl.innerText = '📅 Belum Dimulai';
+            todayReasonBox.style.display = 'none';
         } else {
             badgeEl.className = 'habit-status-pill pending';
             badgeEl.innerText = '⏳ Belum Cek-in';
+            todayReasonBox.style.display = 'none';
         }
 
         // Statistik
         const stats = calculateHabitStats(activeHabit, todayStr);
         document.getElementById('statSuccessCount').innerText = stats.success;
         document.getElementById('statFailedCount').innerText = stats.failed;
+        document.getElementById('statMissedCount').innerText = stats.missed;
         document.getElementById('statConsistencyPct').innerText = `${stats.pct}%`;
-        document.getElementById('statStreakCount').innerText = `${stats.streak}h`;
+        document.getElementById('statStreakSub').innerText = `Streak ${stats.streak}h`;
 
-        // Kalender
+        // Kalender & Riwayat Alasan Gagal
         renderCalendar(activeHabit, todayStr);
+        renderFailHistory(activeHabit);
 
         // Daftar cek-in cepat semua habit
         const quickList = document.getElementById('allHabitsQuickList');
@@ -356,7 +540,7 @@
                                 ${escapeHtml(h.name)}
                             </div>
                             <div style="font-size: 11px; color: var(--grey);">
-                                ✅ ${hStats.success} • ❌ ${hStats.failed} (${hStats.pct}%)
+                                ✅ ${hStats.success} • ❌ ${hStats.failed} • ⚠️ ${hStats.missed} Tdk Cek-in
                             </div>
                         </div>
                     </div>
@@ -419,6 +603,33 @@
     };
 
     document.addEventListener('DOMContentLoaded', () => {
+        const btnConfirmFail = document.getElementById('btnConfirmFailReason');
+        if (btnConfirmFail) {
+            btnConfirmFail.addEventListener('click', () => {
+                if (!pendingFailTarget) return;
+                const reasonVal = document.getElementById('habitFailReasonInput').value.trim();
+                if (reasonVal.length < 3) {
+                    if (typeof AppToast === 'function') {
+                        AppToast('Isi alasan gagal minimal 3 karakter');
+                    }
+                    document.getElementById('habitFailReasonInput').focus();
+                    return;
+                }
+                const target = { ...pendingFailTarget };
+                closeHabitActionModal();
+                saveHabitRecord(target.habitId, target.dateStr, 'failed', reasonVal);
+            });
+        }
+
+        const actionOverlay = document.getElementById('habitActionOverlay');
+        if (actionOverlay) {
+            actionOverlay.addEventListener('click', (e) => {
+                if (e.target === actionOverlay) {
+                    closeHabitActionModal();
+                }
+            });
+        }
+
         const habitForm = document.getElementById('habitForm');
         if (habitForm) {
             habitForm.addEventListener('submit', function (e) {

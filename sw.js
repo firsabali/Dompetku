@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dompetku-pro-v17';
+const CACHE_NAME = 'dompetku-pro-v27';
 
 const ASSETS_TO_CACHE = [
     './',
@@ -49,6 +49,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
+    const url = new URL(event.request.url);
+    if (url.origin !== self.location.origin) return;
+
     if (event.request.mode === 'navigate') {
         event.respondWith(
             fetch(event.request).then((networkResponse) => {
@@ -71,15 +74,12 @@ self.addEventListener('fetch', (event) => {
     }
 
     event.respondWith(
-        caches.match(event.request).then((cachedResponse) => {
-            if (cachedResponse) return cachedResponse;
-            return fetch(event.request).then((networkResponse) => {
-                if (networkResponse && networkResponse.status === 200 && !networkResponse.redirected) {
-                    const responseToCache = networkResponse.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
-                }
-                return networkResponse;
-            });
-        })
+        fetch(event.request).then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200 && !networkResponse.redirected) {
+                const responseToCache = networkResponse.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+            }
+            return networkResponse;
+        }).catch(() => caches.match(event.request))
     );
 });

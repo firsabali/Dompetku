@@ -4,49 +4,541 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="theme-color" content="#1d4ed8">
+    <meta name="theme-color" content="#070b14">
     <title>Daftar Akun - DompetKu</title>
     <link rel="manifest" href="manifest.json">
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
     <link rel="stylesheet" href="css/style.css">
+    <style>
+        body.auth-glass-body {
+            margin: 0;
+            min-height: 100vh;
+            min-height: 100dvh;
+            background:
+                radial-gradient(circle at 15% 18%, rgba(16, 185, 129, 0.24), transparent 42%),
+                radial-gradient(circle at 85% 22%, rgba(14, 165, 233, 0.24), transparent 45%),
+                radial-gradient(circle at 50% 90%, rgba(99, 102, 241, 0.22), transparent 50%),
+                linear-gradient(145deg, #050811 0%, #0b1222 52%, #07131e 100%);
+            color: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow-x: hidden;
+            padding: 24px 16px;
+        }
+
+        .ambient-orb {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(70px);
+            pointer-events: none;
+            z-index: 0;
+            opacity: 0.65;
+        }
+
+        .ambient-orb.orb-1 {
+            width: 240px;
+            height: 240px;
+            background: #10b981;
+            top: -50px;
+            left: -60px;
+        }
+
+        .ambient-orb.orb-2 {
+            width: 260px;
+            height: 260px;
+            background: #0284c7;
+            bottom: -70px;
+            right: -60px;
+        }
+
+        .auth-shell {
+            width: 100%;
+            max-width: 410px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .auth-brand-header {
+            text-align: center;
+            margin-bottom: 20px;
+        }
+
+        .brand-glass-emblem {
+            width: 58px;
+            height: 58px;
+            margin: 0 auto 10px auto;
+            border-radius: 18px;
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.92), rgba(2, 132, 199, 0.92));
+            border: 1px solid rgba(255, 255, 255, 0.32);
+            box-shadow:
+                0 12px 28px rgba(16, 185, 129, 0.32),
+                inset 0 1px 1px rgba(255, 255, 255, 0.45);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #ffffff;
+        }
+
+        .brand-title-gradient {
+            margin: 0;
+            font-size: 24px;
+            font-weight: 800;
+            letter-spacing: -0.4px;
+            background: linear-gradient(135deg, #ffffff 20%, #a7f3d0 65%, #7dd3fc 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .brand-subtitle {
+            margin: 4px 0 0 0;
+            font-size: 13px;
+            color: #94a3b8;
+        }
+
+        .glass-auth-card {
+            background: rgba(15, 23, 42, 0.56);
+            backdrop-filter: blur(24px) saturate(165%);
+            -webkit-backdrop-filter: blur(24px) saturate(165%);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-top: 1px solid rgba(255, 255, 255, 0.24);
+            border-radius: 24px;
+            padding: 24px 22px;
+            box-shadow:
+                0 25px 60px rgba(2, 6, 23, 0.68),
+                inset 0 1px 0 rgba(255, 255, 255, 0.14);
+        }
+
+        .step-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: rgba(16, 185, 129, 0.14);
+            border: 1px solid rgba(52, 211, 153, 0.3);
+            color: #6ee7b7;
+            font-size: 11px;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 10px;
+        }
+
+        .glass-card-heading {
+            margin: 0 0 4px 0;
+            font-size: 19px;
+            font-weight: 700;
+            color: #f8fafc;
+        }
+
+        .glass-card-sub {
+            margin: 0 0 18px 0;
+            font-size: 12.5px;
+            color: #94a3b8;
+        }
+
+        .glass-form-group {
+            position: relative;
+            margin-bottom: 15px;
+        }
+
+        .glass-form-group label {
+            display: inline-flex;
+            align-items: center;
+            height: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            color: #cbd5e1;
+            margin-bottom: 6px;
+            letter-spacing: 0.2px;
+            transition: color 0.2s ease;
+        }
+
+        .glass-form-group:focus-within label {
+            color: #6ee7b7;
+        }
+
+        .glass-input-wrap {
+            position: static;
+            display: flex;
+            align-items: center;
+        }
+
+        .input-lead-icon {
+            position: absolute;
+            top: 48px;
+            left: 14px;
+            transform: translateY(-50%);
+            color: #64748b;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+            z-index: 2;
+            transition:
+                top 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                color 0.2s ease;
+        }
+
+        .glass-form-group:focus-within .input-lead-icon,
+        .glass-form-group:has(.glass-input:not(:placeholder-shown)) .input-lead-icon {
+            top: 10px;
+            left: var(--label-end, 94px);
+            transform: translateY(-50%) scale(0.92);
+            color: #34d399;
+        }
+
+        body.auth-glass-body .glass-input {
+            width: 100%;
+            box-sizing: border-box;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.13);
+            border-radius: 13px;
+            padding: 11.5px 14px 11.5px 42px;
+            font-size: 14px;
+            color: #f8fafc;
+            outline: none;
+            transition:
+                padding-left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                background 0.2s ease,
+                border-color 0.2s ease,
+                box-shadow 0.2s ease;
+        }
+
+        body.auth-glass-body .glass-form-group:focus-within .glass-input,
+        body.auth-glass-body .glass-form-group:has(.glass-input:not(:placeholder-shown)) .glass-input {
+            padding-left: 14px;
+        }
+
+        body.auth-glass-body .glass-input::placeholder {
+            color: #64748b;
+        }
+
+        body.auth-glass-body .glass-input:focus {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: #34d399;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+        }
+
+        body.auth-glass-body .glass-input.has-trailing {
+            padding-right: 44px;
+        }
+
+        .glass-eye-btn {
+            position: absolute;
+            top: 48px;
+            right: 10px;
+            transform: translateY(-50%);
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 15px;
+            cursor: pointer;
+            padding: 5px;
+            border-radius: 8px;
+            z-index: 2;
+            transition: background 0.15s ease;
+        }
+
+        .glass-eye-btn:hover {
+            background: rgba(255, 255, 255, 0.08);
+        }
+
+        .btn-glass-submit {
+            width: 100%;
+            border: none;
+            border-radius: 13px;
+            padding: 13px 16px;
+            font-size: 14.5px;
+            font-weight: 700;
+            color: #ffffff;
+            cursor: pointer;
+            margin-top: 6px;
+            background: linear-gradient(135deg, #10b981 0%, #059669 50%, #0284c7 100%);
+            box-shadow:
+                0 10px 24px rgba(16, 185, 129, 0.28),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+        }
+
+        .btn-glass-submit:hover:not(:disabled) {
+            transform: translateY(-1px);
+            box-shadow:
+                0 14px 28px rgba(16, 185, 129, 0.36),
+                inset 0 1px 0 rgba(255, 255, 255, 0.35);
+        }
+
+        .btn-glass-submit:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+
+        .auth-divider {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.14), transparent);
+            margin: 18px 0 14px 0;
+        }
+
+        .auth-switch-text {
+            text-align: center;
+            font-size: 13px;
+            color: #94a3b8;
+            margin: 0;
+        }
+
+        .auth-switch-text a {
+            color: #34d399;
+            font-weight: 700;
+            text-decoration: none;
+            margin-left: 3px;
+        }
+
+        .auth-switch-text a:hover {
+            text-decoration: underline;
+        }
+
+        .hp-trap-field {
+            position: absolute;
+            left: -9999px;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .glass-otp-banner {
+            background: rgba(16, 185, 129, 0.11);
+            border: 1px solid rgba(52, 211, 153, 0.28);
+            border-radius: 14px;
+            padding: 12px 14px;
+            margin-bottom: 16px;
+            font-size: 12px;
+            color: #cbd5e1;
+            line-height: 1.5;
+        }
+
+        .glass-otp-banner strong {
+            display: inline-block;
+            color: #6ee7b7;
+            font-size: 13.5px;
+            margin: 2px 0;
+            word-break: break-all;
+        }
+
+        body.auth-glass-body .glass-otp-input {
+            width: 100%;
+            box-sizing: border-box;
+            text-align: center;
+            font-size: 26px;
+            font-weight: 800;
+            letter-spacing: 10px;
+            padding: 13px 12px 13px 22px;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1.5px solid rgba(52, 211, 153, 0.35);
+            border-radius: 14px;
+            color: #ffffff;
+            outline: none;
+            transition: all 0.2s ease;
+        }
+
+        body.auth-glass-body .glass-otp-input::placeholder {
+            color: rgba(148, 163, 184, 0.45);
+            letter-spacing: 8px;
+        }
+
+        body.auth-glass-body .glass-otp-input:focus {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: #34d399;
+            box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
+        }
+
+        .otp-timer-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #94a3b8;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 8px 12px;
+            margin: 10px 0 14px 0;
+        }
+
+        .otp-secondary-actions {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .btn-glass-ghost {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 11px;
+            color: #e2e8f0;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 10px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .btn-glass-ghost:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+
+        .btn-glass-ghost:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+    </style>
 </head>
 
-<body>
-    <div class="auth-wrapper container">
-        <div class="card auth-box">
-            <img src="assets/icon.svg" alt="DompetKu" class="brand-badge">
-            <h2 class="text-center" style="margin-bottom: 4px;">Buat Akun Baru</h2>
-            <p class="text-center mb-1" style="font-size: 13px; color: var(--grey);">
-                Seluruh data tersimpan aman di perangkat Anda
-            </p>
+<body class="auth-glass-body">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
 
-            <form id="registerForm">
-                <div class="form-group">
-                    <label>Nama Lengkap</label>
-                    <input type="text" id="name" class="form-control" required placeholder="Masukkan nama lengkap">
-                </div>
-                <div class="form-group">
-                    <label>Email</label>
-                    <input type="email" id="email" class="form-control" required placeholder="nama@email.com">
-                </div>
-                <div class="form-group">
-                    <label>Password</label>
-                    <div class="password-wrapper">
-                        <input type="password" id="password" class="form-control" required minlength="4"
-                            placeholder="Minimal 4 karakter">
-                        <button type="button" class="toggle-pwd-btn"
-                            onclick="togglePassword('password', this)">👁️</button>
+    <div class="auth-shell">
+        <div class="auth-brand-header">
+            <div class="brand-glass-emblem">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"></path>
+                    <path d="M3 5v14a2 2 0 0 0 2 2h16v-5"></path>
+                    <path d="M18 12a2 2 0 0 0 0 4h4v-4Z"></path>
+                </svg>
+            </div>
+            <h1 class="brand-title-gradient">DompetKu</h1>
+            <p class="brand-subtitle">Pendaftaran aman dengan verifikasi email</p>
+        </div>
+
+        <div class="glass-auth-card">
+            <!-- TAHAP 1: ISI DATA PENDAFTARAN -->
+            <div id="registerStep1">
+                <span class="step-badge">Langkah 1 dari 2 • Data Akun</span>
+                <h2 class="glass-card-heading">Buat Akun Baru</h2>
+                <p class="glass-card-sub">Lengkapi data diri untuk menerima kode verifikasi</p>
+
+                <form id="registerForm">
+                    <!-- Honeypot anti-bot -->
+                    <div class="hp-trap-field" aria-hidden="true">
+                        <label for="websiteUrl">Website</label>
+                        <input type="text" id="websiteUrl" name="websiteUrl" tabindex="-1" autocomplete="off">
                     </div>
-                </div>
-                <button type="submit" class="btn btn-primary mt-1">Daftar Akun</button>
-            </form>
 
-            <div class="text-center auth-links">
-                Sudah punya akun? <a href="index.html">Masuk di sini</a>
+                    <div class="glass-form-group" style="--label-end: 96px;">
+                        <label for="name">Nama Lengkap</label>
+                        <div class="glass-input-wrap">
+                            <span class="input-lead-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="12" cy="7" r="4"></circle>
+                                </svg>
+                            </span>
+                            <input type="text" id="name" class="glass-input" required minlength="2"
+                                placeholder="Masukkan nama lengkap">
+                        </div>
+                    </div>
+
+                    <div class="glass-form-group" style="--label-end: 74px;">
+                        <label for="email">Email Aktif</label>
+                        <div class="glass-input-wrap">
+                            <span class="input-lead-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect width="20" height="16" x="2" y="4" rx="2"></rect>
+                                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                                </svg>
+                            </span>
+                            <input type="email" id="email" class="glass-input" required placeholder="nama@email.com">
+                        </div>
+                    </div>
+
+                    <div class="glass-form-group" style="--label-end: 66px;">
+                        <label for="password">Password</label>
+                        <div class="glass-input-wrap">
+                            <span class="input-lead-icon" aria-hidden="true">
+                                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <rect width="18" height="11" x="3" y="11" rx="2" ry="2"></rect>
+                                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                                </svg>
+                            </span>
+                            <input type="password" id="password" class="glass-input has-trailing" required minlength="6"
+                                placeholder="Minimal 6 karakter">
+                            <button type="button" class="glass-eye-btn" onclick="togglePassword('password', this)"
+                                aria-label="Lihat password">👁️</button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn-glass-submit" id="btnSendOtp">Kirim Kode Verifikasi</button>
+                </form>
+
+                <div class="auth-divider"></div>
+
+                <p class="auth-switch-text">
+                    Sudah punya akun? <a href="./">Masuk di Sini</a>
+                </p>
+            </div>
+
+            <!-- TAHAP 2: MASUKKAN KODE OTP DARI EMAIL -->
+            <div id="registerStep2" style="display: none;">
+                <span class="step-badge">Langkah 2 dari 2 • Konfirmasi OTP</span>
+                <h2 class="glass-card-heading">Verifikasi Kode Email</h2>
+                <p class="glass-card-sub">Masukkan kode keamanan yang dikirim ke email Anda</p>
+
+                <div class="glass-otp-banner">
+                    Kode verifikasi 6 digit telah dikirim ke:<br>
+                    <strong id="otpTargetEmail">email@contoh.com</strong><br>
+                    <span style="font-size: 11px; color: #94a3b8;">Periksa kotak masuk atau folder Spam pada email
+                        Anda.</span>
+                </div>
+
+                <form id="otpVerifyForm">
+                    <div class="glass-form-group" style="margin-bottom: 6px;">
+                        <label for="otpInput">Kode Verifikasi 6 Digit</label>
+                        <input type="text" id="otpInput" class="glass-otp-input" inputmode="numeric" pattern="[0-9]{6}"
+                            maxlength="6" autocomplete="one-time-code" required placeholder="••••••">
+                    </div>
+
+                    <div class="otp-timer-row">
+                        <span>⏳ Masa berlaku kode:</span>
+                        <strong id="otpExpiryTimer" style="color: #34d399; font-size: 13px;">05:00</strong>
+                    </div>
+
+                    <button type="submit" class="btn-glass-submit" id="btnVerifyOtp">Verifikasi & Buat Akun</button>
+                </form>
+
+                <div class="otp-secondary-actions">
+                    <button type="button" class="btn-glass-ghost" id="btnResendOtp" disabled>Kirim Ulang (60d)</button>
+                    <button type="button" class="btn-glass-ghost" id="btnBackToForm">Ganti Email</button>
+                </div>
             </div>
         </div>
     </div>
 
+    <script>
+        function syncFloatingIconPositions() {
+            document.querySelectorAll('.glass-form-group').forEach((group) => {
+                const label = group.querySelector('label');
+                if (label && label.offsetWidth > 0) {
+                    group.style.setProperty('--label-end', (label.offsetWidth + 8) + 'px');
+                }
+            });
+        }
+        window.addEventListener('DOMContentLoaded', syncFloatingIconPositions);
+        window.addEventListener('resize', syncFloatingIconPositions);
+        if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(syncFloatingIconPositions);
+        }
+    </script>
+    <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
     <script src="js/storage.js"></script>
     <script src="js/auth.js"></script>
 </body>
