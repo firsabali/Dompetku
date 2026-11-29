@@ -2,6 +2,7 @@ const wsForm = document.getElementById('wishlistForm');
 const wishlistContainer = document.getElementById('wishlistContainer');
 const searchInput = document.getElementById('searchWs');
 const milestoneContainer = document.getElementById('milestoneInputsContainer');
+const expandedWsIds = new Set();
 let activeSavingId = null;
 let activeRemainingAmount = 0;
 let activeNextStageWsId = null;
@@ -33,6 +34,14 @@ function formatIndoDate(dateStr) {
     return dateStr;
 }
 
+function getCreatedTime(ws) {
+    if (ws.createdAt) return Number(ws.createdAt) || 0;
+    const numFromId = parseInt(String(ws.id || '').replace(/\D/g, ''), 10);
+    if (!isNaN(numFromId) && numFromId > 1000000000) return numFromId;
+    if (ws.startDate) return new Date(ws.startDate).getTime() || 0;
+    return 0;
+}
+
 function getStepStatus(m) {
     if (m.status === 'passed' || m.status === 'accepted' || m.status === 'failed' || m.status === 'pending') {
         return m.status;
@@ -44,6 +53,28 @@ function isStepCompleted(m) {
     const st = getStepStatus(m);
     return st === 'passed' || st === 'accepted';
 }
+
+window.toggleWsDetail = function (wsId, event) {
+    if (event) event.stopPropagation();
+    const key = String(wsId);
+    const cardEl = wishlistContainer.querySelector(`.ws-card-item[data-ws-id="${key}"]`);
+
+    if (expandedWsIds.has(key)) {
+        expandedWsIds.delete(key);
+        if (cardEl) {
+            cardEl.classList.remove('is-expanded');
+            const btn = cardEl.querySelector('.ws-toggle-icon-btn');
+            if (btn) btn.setAttribute('aria-expanded', 'false');
+        }
+    } else {
+        expandedWsIds.add(key);
+        if (cardEl) {
+            cardEl.classList.add('is-expanded');
+            const btn = cardEl.querySelector('.ws-toggle-icon-btn');
+            if (btn) btn.setAttribute('aria-expanded', 'true');
+        }
+    }
+};
 
 window.handleMilestoneStatusSelect = function (selectEl) {
     const row = selectEl.closest('.milestone-row');
@@ -144,6 +175,7 @@ wsForm.addEventListener('submit', function (e) {
     const id = document.getElementById('wsId').value;
     const dataUser = Storage.getUserData();
     let wishlists = dataUser.wishlists || [];
+    const existingItem = id ? wishlists.find(w => String(w.id) === String(id)) : null;
 
     const type = document.getElementById('wsType').value;
     let targetPrice = 0;
@@ -198,6 +230,7 @@ wsForm.addEventListener('submit', function (e) {
 
     const newWs = {
         id: id ? id : 'ws_' + Date.now(),
+        createdAt: existingItem ? getCreatedTime(existingItem) : Date.now(),
         type: type,
         name: document.getElementById('wsName').value.trim(),
         targetPrice: targetPrice,
@@ -240,7 +273,9 @@ function renderWishlist(searchQuery = '') {
         const oa = statusOrder[a.status] || 1;
         const ob = statusOrder[b.status] || 1;
         if (oa !== ob) return oa - ob;
-        return new Date(a.targetDate) - new Date(b.targetDate);
+        const timeDiff = getCreatedTime(b) - getCreatedTime(a);
+        if (timeDiff !== 0) return timeDiff;
+        return new Date(b.startDate || 0) - new Date(a.startDate || 0);
     });
 
     if (wishlists.length === 0) {
@@ -249,6 +284,8 @@ function renderWishlist(searchQuery = '') {
     }
 
     wishlistContainer.innerHTML = wishlists.map(ws => {
+        const wsIdStr = String(ws.id);
+        const isExpanded = expandedWsIds.has(wsIdStr);
         const isFinansial = ws.type !== 'Non-Finansial';
         const isSelesai = ws.status === 'Selesai';
         const isGagal = ws.status === 'Gagal';
@@ -275,16 +312,29 @@ function renderWishlist(searchQuery = '') {
         let badgeLabel = 'Berjalan';
         if (isSelesai) {
             badgeClass = 'badge badge-selesai';
-            badgeLabel = isFinansial ? 'Tercapai' : 'Diterima / Lolos';
+            badgeLabel = isFinansial ? 'Tercapai' : 'Diterima';
         } else if (isGagal) {
             badgeClass = 'badge badge-gagal';
             badgeLabel = 'Tidak Lolos';
         }
 
+        let compactSummary = '';
+        if (isFinansial) {
+            compactSummary = `${formatRupiah(collected)} / ${formatRupiah(targetPrice)} (${progress.toFixed(0)}%)`;
+        } else if (milestones.length > 0) {
+            const nextStep = milestones.find(m => getStepStatus(m) === 'pending');
+            compactSummary = `${completedCount}/${milestones.length} tahap (${progress.toFixed(0)}%)`;
+            if (nextStep && !isClosed) {
+                compactSummary += ` • Next: ${escapeAttr(nextStep.text)}`;
+            }
+        } else {
+            compactSummary = `Tenggat: ${tglTarget}`;
+        }
+
         let detailHtml = '';
         if (isFinansial) {
             detailHtml = `
-                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 4px; color: #e2e8f0;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #e2e8f0;">
                     <span>Terkumpul: ${formatRupiah(collected)}</span>
                     <span>Target: ${formatRupiah(targetPrice)}</span>
                 </div>
@@ -318,17 +368,17 @@ function renderWishlist(searchQuery = '') {
                         <div class="step-action-bar">
                             <button type="button"
                                     class="step-pill-btn ${st === 'passed' ? 'active-passed' : ''}"
-                                    ${isClosed ? 'disabled' : `onclick="setMilestoneStatus('${ws.id}', ${idx}, 'passed')"`}>
+                                    ${isClosed ? 'disabled' : `onclick="setMilestoneStatus('${wsIdStr}', ${idx}, 'passed')"`}>
                                 ✔ Lolos
                             </button>
                             <button type="button"
                                     class="step-pill-btn ${st === 'accepted' ? 'active-accepted' : ''}"
-                                    ${isClosed ? 'disabled' : `onclick="setMilestoneStatus('${ws.id}', ${idx}, 'accepted')"`}>
+                                    ${isClosed ? 'disabled' : `onclick="setMilestoneStatus('${wsIdStr}', ${idx}, 'accepted')"`}>
                                 🎉 Diterima
                             </button>
                             <button type="button"
                                     class="step-pill-btn ${st === 'failed' ? 'active-failed' : ''}"
-                                    ${isClosed ? 'disabled' : `onclick="setMilestoneStatus('${ws.id}', ${idx}, 'failed')"`}>
+                                    ${isClosed ? 'disabled' : `onclick="setMilestoneStatus('${wsIdStr}', ${idx}, 'failed')"`}>
                                 ✕ Tidak
                             </button>
                         </div>
@@ -337,7 +387,7 @@ function renderWishlist(searchQuery = '') {
             }).join('');
 
             const nextStageBtnHtml = !isClosed
-                ? `<button type="button" class="btn-add-next-stage" onclick="openNextStageModal('${ws.id}')">+ Tambah Tahap Lanjutan</button>`
+                ? `<button type="button" class="btn-add-next-stage" onclick="openNextStageModal('${wsIdStr}')">+ Tambah Tahap Lanjutan</button>`
                 : '';
 
             detailHtml = `
@@ -350,7 +400,13 @@ function renderWishlist(searchQuery = '') {
                 </div>
             `;
         } else {
-            detailHtml = `<div style="font-size: 12px; font-weight: 600; color: #34d399; margin-bottom: 4px;">🎯 Target Pencapaian Kerja & Pribadi</div>`;
+            const nextStageBtnHtml = !isClosed
+                ? `<button type="button" class="btn-add-next-stage" onclick="openNextStageModal('${wsIdStr}')">+ Tambah Tahapan</button>`
+                : '';
+            detailHtml = `
+                <div style="font-size: 12px; font-weight: 600; color: #34d399; margin-bottom: 6px;">🎯 Target Pencapaian Kerja & Pribadi</div>
+                ${nextStageBtnHtml}
+            `;
         }
 
         let dateHtml = `Mulai: ${tglMulai} • Tenggat: ${tglTarget}`;
@@ -364,19 +420,19 @@ function renderWishlist(searchQuery = '') {
 
         let actionButtons = '';
         if (isSelesai) {
-            actionButtons = `<button type="button" class="btn-icon btn-delete" onclick="deleteWishlist('${ws.id}')">Hapus</button>`;
+            actionButtons = `<button type="button" class="btn-icon btn-delete" onclick="deleteWishlist('${wsIdStr}')">Hapus</button>`;
         } else if (isGagal) {
             actionButtons = `
-                <button type="button" class="btn-icon btn-edit" onclick="reopenWishlist('${ws.id}')">↩ Coba Lagi</button>
-                <button type="button" class="btn-icon btn-delete" onclick="deleteWishlist('${ws.id}')">Hapus</button>
+                <button type="button" class="btn-icon btn-edit" onclick="reopenWishlist('${wsIdStr}')">↩ Coba Lagi</button>
+                <button type="button" class="btn-icon btn-delete" onclick="deleteWishlist('${wsIdStr}')">Hapus</button>
             `;
         } else {
             actionButtons = `
-                ${isFinansial ? `<button type="button" class="btn-icon btn-save-money" onclick="openSaveModal('${ws.id}')">+ Nabung</button>` : ''}
-                <button type="button" class="btn-icon" style="color: #ffffff; background: #16a34a; border-color: #22c55e;" onclick="markAsDone('${ws.id}')">${isFinansial ? '✔ Selesai' : '🎉 Diterima'}</button>
-                ${!isFinansial ? `<button type="button" class="btn-icon" style="color: #ffffff; background: #dc2626; border-color: #ef4444;" onclick="markAsFailed('${ws.id}')">✕ Tidak Lolos</button>` : ''}
-                <button type="button" class="btn-icon btn-edit" onclick="editWishlist('${ws.id}')">Edit</button>
-                <button type="button" class="btn-icon btn-delete" onclick="deleteWishlist('${ws.id}')">Hapus</button>
+                ${isFinansial ? `<button type="button" class="btn-icon btn-save-money" onclick="openSaveModal('${wsIdStr}')">+ Nabung</button>` : ''}
+                <button type="button" class="btn-icon" style="color: #ffffff; background: #16a34a; border-color: #22c55e;" onclick="markAsDone('${wsIdStr}')">${isFinansial ? '✔ Selesai' : '🎉 Diterima'}</button>
+                ${!isFinansial ? `<button type="button" class="btn-icon" style="color: #ffffff; background: #dc2626; border-color: #ef4444;" onclick="markAsFailed('${wsIdStr}')">✕ Tidak Lolos</button>` : ''}
+                <button type="button" class="btn-icon btn-edit" onclick="editWishlist('${wsIdStr}')">Edit</button>
+                <button type="button" class="btn-icon btn-delete" onclick="deleteWishlist('${wsIdStr}')">Hapus</button>
             `;
         }
 
@@ -385,18 +441,37 @@ function renderWishlist(searchQuery = '') {
             : (milestones.length > 0 ? `Tahap Selesai: ${completedCount}/${milestones.length} (${progress.toFixed(0)}%)` : '');
 
         return `
-            <div class="list-item" style="flex-direction: column; align-items: stretch;">
-                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px;">
-                    <h4 style="font-size: 15px; margin: 0;">${escapeAttr(ws.name)}</h4>
-                    <span class="${badgeClass}">${badgeLabel}</span>
+            <div class="list-item ws-card-item ${isExpanded ? 'is-expanded' : ''}" data-ws-id="${escapeAttr(wsIdStr)}">
+                <div class="ws-compact-header" onclick="toggleWsDetail('${escapeAttr(wsIdStr)}', event)">
+                    <div class="ws-compact-main">
+                        <h4 class="ws-compact-title">${escapeAttr(ws.name)}</h4>
+                        <div class="ws-compact-meta">${compactSummary}</div>
+                    </div>
+                    <div class="ws-compact-right">
+                        <span class="${badgeClass}">${badgeLabel}</span>
+                        <button type="button"
+                                class="ws-toggle-icon-btn"
+                                aria-label="Lihat detail"
+                                aria-expanded="${isExpanded ? 'true' : 'false'}"
+                                title="Lihat detail"
+                                onclick="toggleWsDetail('${escapeAttr(wsIdStr)}', event)">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="6 9 12 15 18 9"></polyline>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
-                <p style="font-size: 11px; color: var(--grey); margin-bottom: 8px;">${dateHtml}</p>
-                ${detailHtml}
-                <div class="progress-container">
+
+                <div class="ws-compact-progress">
                     <div class="${barClass}" style="width: ${progress}%;"></div>
                 </div>
-                ${progressLabel ? `<div style="text-align: right; font-size: 11px; color: var(--grey); margin-top: 2px;">${progressLabel}</div>` : ''}
-                <div class="action-buttons" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">${actionButtons}</div>
+
+                <div class="ws-detail-panel">
+                    <p style="font-size: 11px; color: var(--grey); margin: 0 0 8px 0;">${dateHtml}</p>
+                    ${detailHtml}
+                    ${progressLabel ? `<div style="text-align: right; font-size: 11px; color: var(--grey); margin-top: 2px;">${progressLabel}</div>` : ''}
+                    <div class="action-buttons" style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;">${actionButtons}</div>
+                </div>
             </div>
         `;
     }).join('');
@@ -409,6 +484,8 @@ window.setMilestoneStatus = function (wsId, mIndex, targetStatus) {
 
     const ws = data.wishlists[idx];
     if (!Array.isArray(ws.milestones) || !ws.milestones[mIndex]) return;
+
+    expandedWsIds.add(String(wsId));
 
     const step = ws.milestones[mIndex];
     const currentStatus = getStepStatus(step);
@@ -502,6 +579,7 @@ window.openNextStageModal = function (wsId) {
     if (!ws) return;
 
     activeNextStageWsId = String(ws.id);
+    expandedWsIds.add(activeNextStageWsId);
     document.getElementById('nextStageSubtitle').innerText = `Target: ${ws.name}`;
     document.getElementById('nextStageName').value = '';
     document.getElementById('nextStageDate').value = '';
@@ -545,6 +623,7 @@ window.submitNextStage = function () {
             done: false
         });
         Storage.saveUserData(data);
+        expandedWsIds.add(String(activeNextStageWsId));
         closeNextStageModal();
         renderWishlist(searchInput.value);
         AppToast('Tahap lanjutan ditambahkan');
@@ -560,6 +639,7 @@ window.openSaveModal = function (id) {
     if (!ws) return;
 
     activeSavingId = String(ws.id);
+    expandedWsIds.add(activeSavingId);
     const targetPrice = Number(ws.targetPrice) || 0;
     const collected = Number(ws.collected) || 0;
     const sisa = Math.max(0, targetPrice - collected);
@@ -735,6 +815,7 @@ window.deleteWishlist = function (id) {
         onConfirm: () => {
             const dataUser = Storage.getUserData();
             dataUser.wishlists = dataUser.wishlists.filter(w => String(w.id) !== String(id));
+            expandedWsIds.delete(String(id));
             Storage.saveUserData(dataUser);
             renderWishlist(searchInput.value);
             AppToast('Target dihapus');

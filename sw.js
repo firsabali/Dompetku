@@ -1,4 +1,4 @@
-const CACHE_NAME = 'dompetku-pro-v27';
+const CACHE_NAME = 'dompetku-pro-v29';
 
 const ASSETS_TO_CACHE = [
     './',

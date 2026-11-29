@@ -136,6 +136,128 @@
             z-index: 3000 !important;
         }
 
+        /* Kartu Target Ringkas & Detail Expandable */
+        .ws-card-item {
+            flex-direction: column;
+            align-items: stretch;
+            padding: 12px 14px;
+            transition: border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .ws-card-item.is-expanded {
+            border-color: rgba(52, 211, 153, 0.32);
+        }
+
+        .ws-compact-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .ws-compact-main {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .ws-compact-title {
+            font-size: 14.5px;
+            font-weight: 700;
+            margin: 0 0 3px 0;
+            color: #f8fafc;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ws-card-item.is-expanded .ws-compact-title {
+            white-space: normal;
+        }
+
+        .ws-compact-meta {
+            font-size: 11.5px;
+            color: #94a3b8;
+            line-height: 1.35;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .ws-compact-right {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+
+        .ws-toggle-icon-btn {
+            width: 28px;
+            height: 28px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            color: #cbd5e1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 0;
+            cursor: pointer;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+        }
+
+        .ws-toggle-icon-btn:hover {
+            background: rgba(255, 255, 255, 0.12);
+            color: #f8fafc;
+        }
+
+        .ws-toggle-icon-btn svg {
+            transition: transform 0.22s ease;
+        }
+
+        .ws-card-item.is-expanded .ws-toggle-icon-btn {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(52, 211, 153, 0.35);
+            color: #6ee7b7;
+        }
+
+        .ws-card-item.is-expanded .ws-toggle-icon-btn svg {
+            transform: rotate(180deg);
+        }
+
+        .ws-compact-progress {
+            width: 100%;
+            height: 5px;
+            background: rgba(255, 255, 255, 0.09);
+            border-radius: 999px;
+            overflow: hidden;
+            margin-top: 9px;
+        }
+
+        .ws-compact-progress .progress-bar {
+            height: 100%;
+            margin: 0;
+            background: linear-gradient(90deg, #10b981, #38bdf8);
+            border-radius: 999px;
+            transition: width 0.3s ease;
+        }
+
+        .ws-compact-progress .progress-bar.success {
+            background: linear-gradient(90deg, #10b981, #34d399);
+        }
+
+        .ws-detail-panel {
+            display: none;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed rgba(255, 255, 255, 0.12);
+        }
+
+        .ws-card-item.is-expanded .ws-detail-panel {
+            display: block;
+        }
+
         /* Wadah & Kartu Input Tahapan di Form */
         .non-financial-box {
             display: none;
@@ -182,7 +304,7 @@
             border: 1px solid rgba(255, 255, 255, 0.1);
             padding: 11px 12px;
             border-radius: 14px;
-            margin-bottom: 10px;
+            margin-bottom: 8px;
         }
 
         .step-row-item {
@@ -344,27 +466,6 @@
             background: rgba(239, 68, 68, 0.18);
             color: #fca5a5;
             border: 1px solid rgba(248, 113, 113, 0.3);
-        }
-
-        .progress-container {
-            width: 100%;
-            height: 8px;
-            background: rgba(255, 255, 255, 0.1);
-            border-radius: 999px;
-            overflow: hidden;
-            margin: 8px 0 4px 0;
-        }
-
-        .progress-container .progress-bar {
-            height: 100%;
-            margin: 0;
-            background: linear-gradient(90deg, #10b981, #38bdf8);
-            border-radius: 999px;
-            transition: width 0.3s ease;
-        }
-
-        .progress-container .progress-bar.success {
-            background: linear-gradient(90deg, #10b981, #34d399);
         }
     </style>
 </head>
